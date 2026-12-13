@@ -10,6 +10,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "start": "node --env-file-if-exists=.env dist/server/entry.mjs",
+    "start:railway": "HOST=0.0.0.0 BOOKINGS_DB=\"${RAILWAY_VOLUME_MOUNT_PATH:?Attach a volume at /data first, or bookings would be lost}/bookings.db\" node dist/server/entry.mjs",
     "test": "node --test test/*.test.ts",
     "scan": "node scripts/scan.mjs",
     "check": "npm test && npm run build && npm run scan",

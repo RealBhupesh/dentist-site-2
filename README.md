@@ -33,6 +33,18 @@ The arch on the home page shows the first 16 half-hour start times after opening
 
 This needs a host that runs Node and keeps a disk (a small VPS, Fly.io, Railway or Render with a volume). Static or serverless hosting such as Netlify's or Vercel's free tier won't work, because bookings are stored in a SQLite file at `BOOKINGS_DB`. Run one copy of the server, put HTTPS in front of it, forward `X-Forwarded-Proto` and `X-Forwarded-Host`, and back that file up.
 
+### Railway
+
+`railway.json` holds the build and start settings.
+
+1. New project, deploy from the GitHub repo. The first deploy fails until step 2 is done, on purpose: without a volume, every deploy would erase the bookings.
+2. Attach a volume to the service with the mount path `/data`.
+3. Under Variables, set `DESK_USER` and a strong `DESK_PASSWORD`. `/desk` stays off until the password is set.
+4. Deploy, then generate a domain under Settings, Networking.
+5. For your own domain, add it in the same place and set `siteUrl` in `src/data/practice.json` to match.
+
+Keep it at one replica, and turn on volume backups.
+
 ## Patient data
 
 The form asks only for name, phone, optional email, and new or existing patient. Even so, a name next to a dental appointment is likely to count as protected health information under HIPAA. Before using this with a real practice, get their advisor to confirm, and use a host that signs a business associate agreement. Bookings are deleted 30 days after the visit (`booking.keepDaysAfterVisit`).
