@@ -1,0 +1,12 @@
+---
+import Base from '../layouts/Base.astro'; import { practice } from '../lib/practice.ts'; export const prerender = true;
+---
+<Base title="Privacy" description="What we collect when you book online, who sees it and when it’s deleted.">
+  <div class="wrap"><div class="head"><h1>Privacy</h1><p class="lead">We collect what we need to hold your visit, and nothing else.</p></div>
+    <div class="prose"><h2>What we collect</h2><p>When you book, we store your name, phone number, email if you give one, whether you’re new here, and the visit you chose. We don’t ask for your medical history, date of birth or insurance number on this website.</p>
+      <h2>Who sees it</h2><p>Our front desk and the person treating you. We don’t sell it or use it for advertising.</p>
+      <h2>How long we keep it</h2><p>The website deletes bookings {practice.booking.keepDaysAfterVisit} days after the visit date. Your dental record is separate, and we keep that for as long as the law requires.</p>
+      <h2>Your booking link</h2><p>Each booking has a private link. Anyone who has it can see, move or cancel that visit, so share it only with people you trust.</p>
+      <h2>Cookies and tracking</h2><p>This site sets no cookies and has no analytics or advertising trackers. The map on our contact page is loaded from OpenStreetMap, which receives your IP address when you open that page.</p>
+      <h2>Questions</h2><p>Call <a href={`tel:${practice.phone.href}`}>{practice.phone.display}</a> or email <a href={`mailto:${practice.email}`}>{practice.email}</a>.</p></div></div>
+</Base>

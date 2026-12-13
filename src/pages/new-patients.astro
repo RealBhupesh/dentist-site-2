@@ -1,0 +1,11 @@
+---
+import Base from '../layouts/Base.astro'; import FAQ from '../components/FAQ.astro'; import Visit from '../components/Visit.astro'; import Prices from '../components/Prices.astro'; import { practice } from '../lib/practice.ts'; export const prerender = true;
+const portal = practice.portal as null | { url: string; vendor: string };
+---
+<Base title="New patients" description="What happens at a first visit, what to bring, the insurance we accept and what you’ll pay.">
+  <div class="wrap head"><h1>Your first visit</h1><p class="lead">New patients can book online like anyone else. Bring a photo ID, your insurance card and a list of any medicines you take.</p><p class="btns"><a class="btn" href="/book?service=cleanings">See open times</a></p></div>
+  <div class="wrap section"><Visit /></div>
+  <div class="wrap section" id="prices"><Prices /></div>
+  <div class="wrap section split"><h2>Health forms</h2><p class="lead">{portal ? <>Fill these in on our patient portal, run by {portal.vendor}. <a href={portal.url}>Open the patient portal</a></> : <>We’ll send you a secure link before your visit. If you’d rather fill them in with us, come ten minutes early. We don’t collect health information on this website.</>}</p></div>
+  <div class="wrap section split" id="questions"><h2>Questions</h2><FAQ items={practice.newPatientFaq} /></div>
+</Base>

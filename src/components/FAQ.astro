@@ -1,0 +1,10 @@
+---
+interface Props { items: string[][] }
+---
+<div>{Astro.props.items.map(([q, a]) => <details><summary><h3>{q}</h3><span aria-hidden="true"></span></summary><p>{a}</p></details>)}</div>
+<style>
+  div { border-top: 1px solid var(--line); } details { border-bottom: 1px solid var(--line); }
+  summary { display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; padding: 1.2rem 0; cursor: pointer; list-style: none; } summary::-webkit-details-marker { display: none; }
+  summary:hover h3 { text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; } p { padding-bottom: 1.5rem; max-width: 38em; color: var(--soft); }
+  span { flex: none; width: 1rem; height: 1rem; background: linear-gradient(var(--pine), var(--pine)) center / 100% 2px no-repeat, linear-gradient(var(--pine), var(--pine)) center / 2px 100% no-repeat; transition: transform .25s var(--ease); } details[open] span { transform: rotate(45deg); }
+</style>

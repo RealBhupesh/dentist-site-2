@@ -1,0 +1,89 @@
+---
+export const prerender = false;
+import Base from '../layouts/Base.astro'; import Hero from '../components/BookingHero.astro'; import Ticket from '../components/Ticket.astro'; import Prices from '../components/Prices.astro'; import Sequence from '../components/Sequence.astro'; import Visit from '../components/Visit.astro';
+import { practice, services, team, serviceBySlug, DAYS } from '../lib/practice.ts'; import { now, hoursOn, fmtTime, fmtDay, addDays, openings, toHHMM } from '../lib/schedule.ts'; import { hoursRows } from '../lib/hours.ts'; import { store } from '../lib/store.ts';
+const at = now(), h = hoursOn(at.date), a = practice.address;
+let next = at.date; if (!h || at.minutes >= h[0]) do next = addDays(next, 1); while (!hoursOn(next));
+const isOpen = h && at.minutes >= h[0] && at.minutes < h[1];
+const status = isOpen ? `Open now, until ${fmtTime(h[1])}` : `Closed now. Opens ${next === at.date ? 'today' : next === addDays(at.date, 1) ? 'tomorrow' : DAYS[new Date(next).getUTCDay()]} at ${fmtTime(hoursOn(next)![0])}`;
+const nextFor = (id: string) => { const s = services.find((x) => x.visit.who[0] === id) ?? services.find((x) => x.visit.who.includes(id))!; for (let i = 0; i < 21; i++) { const date = addDays(at.date, i), o = openings(date, s, store().blocks(date), at, id)[0]; if (o) return { s, date, time: o.time }; } };
+const soonest = (slug: string) => { const s = serviceBySlug(slug)!; for (let i = 0; i < 21; i++) { const d = addDays(at.date, i), o = openings(d, s, store().blocks(d), at)[0]; if (o) return `${i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : fmtDay(d, 'short')} at ${fmtTime(o.time)}`; } };
+const doors = [
+  { name: 'Book a visit', text: `Next checkup: ${soonest('cleanings')?.replace(/^T/, 't') ?? 'call us'}`, href: '/book' },
+  { name: 'In pain?', text: `Next emergency visit: ${soonest('emergency')?.replace(/^T/, 't') ?? 'call us'}`, href: '/book?service=emergency' },
+  { name: 'New here?', text: 'What to expect, bring and pay', href: '/new-patients/' },
+  { name: 'Find us', text: status, href: '/contact/' },
+];
+const sample = (() => { let d = addDays(at.date, 3); while (!hoursOn(d)) d = addDays(d, 1); return d; })();
+---
+<Base title="dentist in downtown Newark, NJ" home>
+  <section class="hero on-pine" aria-label="Book a checkup">
+    <div class="say">
+      <h1>Pick a tooth, book a time.</h1>
+      <p>Sixteen teeth, sixteen start times. The white ones are open. Choose one and you’re booked in under a minute, with the price up front.</p>
+    </div>
+    <Hero />
+  </section>
+  <nav aria-label="Quick links" class="doors"><ul role="list">{doors.map((d) => <li><a href={d.href}><strong>{d.name}</strong><span>{d.text.replace(/ (am|pm)\b/g, '\u00a0$1')}</span></a></li>)}</ul></nav>
+
+  <section class="section" aria-labelledby="s-h">
+    <div class="wrap row"><h2 id="s-h">What we do</h2><a href="/services/">All services and prices</a></div>
+    <ul class="shelf" role="list">{services.map((s) => <li><a href={`/services/${s.slug}/`}><img src={`/images/${s.art}-sm.webp`} width="500" height="500" alt="" loading="lazy" /><h3>{s.name}</h3><p>{s.summary}</p></a></li>)}</ul>
+  </section>
+
+  <Sequence />
+
+  <section class="section"><div class="wrap"><Visit /></div></section>
+
+  <section class="wrap section split move" aria-labelledby="m-h">
+    <div class="txt">
+      <h2 id="m-h">Plans change. Move it yourself.</h2>
+      <p class="lead">Every booking has its own private page. Change the time, cancel, or save it to your calendar, at midnight if you like. There’s no account to make and no hold music.</p>
+      <p class="btns"><a class="btn" href="/book">Book a visit</a></p>
+    </div>
+    <figure id="try"><Ticket service="cleanings" provider="lena-novak" date={sample} start={570} minutes={60} code="K7RM42" /><figcaption><span class="soft">An example. Try moving it.</span><span class="try"><button type="button" data-by="-1">Earlier</button><button type="button" data-by="1">Later</button></span><span class="vh" role="status"></span></figcaption></figure>
+  </section>
+
+  <section class="wrap section"><Prices /></section>
+
+  <section class="wrap section" aria-labelledby="t-h">
+    <h2 id="t-h">Who you’ll see</h2>
+    <ul class="team" role="list">{team.map((p) => { const n = nextFor(p.id); return <li><div><h3>{p.name}</h3><p class="soft">{p.role}</p></div><p class="bio">{p.bio}</p>{n && <p class="next"><span class="soft">Next open</span><a href={`/book?service=${n.s.slug}&provider=${p.id}&date=${n.date}`}>{fmtDay(n.date, 'short')}, {fmtTime(n.time)}<span class="vh"> with {p.name}</span></a></p>}</li>; })}</ul>
+  </section>
+
+  <section class="wrap section split" aria-labelledby="f-h">
+    <div><h2 id="f-h">Find us on Halsey Street</h2></div>
+    <div class="find">
+      <div><h3>Address</h3><p>{a.street}<br />{a.city}, {a.region} {a.postal}</p><p><a href={a.directionsUrl}>Get directions</a></p></div>
+      <div><h3>Hours</h3>{hoursRows().map((r) => <p>{r.days}<br /><span class="soft nums">{r.text}</span></p>)}</div>
+      <div><h3>Parking</h3><p>{practice.gettingHere[0][1]}</p></div>
+      <div><h3>Phone</h3><p>For anything urgent, call <a href={`tel:${practice.phone.href}`}>{practice.phone.display}</a>.</p></div>
+    </div>
+  </section>
+</Base>
+<style>
+  .hero { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 2rem clamp(2rem, 4vw, 4rem); padding: clamp(2rem, 4vh, 3.5rem) var(--edge); color: #fff; overflow: clip; background: radial-gradient(70% 90% at 72% 40%, color-mix(in srgb, var(--pine), #fff 13%), var(--pine) 75%); } .say { display: grid; gap: 1.5rem; } .say h1 { font-size: clamp(2.875rem, 6.6vw, 6.5rem); } .say p { font-size: clamp(1.125rem, 1.5vw, 1.3125rem); line-height: 1.5; max-width: 29em; color: color-mix(in srgb, #fff 84%, var(--pine)); }
+  @media (min-width: 62rem) { .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); min-height: calc(100svh - var(--bar) - 7.5rem); } }
+  .doors ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-bottom: 1px solid var(--line); } .doors a { display: grid; align-content: start; gap: .15rem; height: 100%; min-height: 7.5rem; padding: 1.5rem clamp(1rem, 2vw, 1.75rem); color: var(--ink); text-decoration: none; background: linear-gradient(var(--mint), var(--mint)) bottom / 100% 0 no-repeat; transition: background-size .35s var(--ease); } .doors a:hover { background-size: 100% 100%; } .doors strong { font-size: clamp(1.125rem, 1.6vw, 1.375rem); font-weight: 600; letter-spacing: -.02em; } .doors span { color: var(--soft); font-size: 1rem; line-height: 1.4; } .doors a:hover span { color: var(--ink); } .doors a:focus-visible, .shelf a:focus-visible { outline-offset: -5px; border-radius: 0; } .doors li:nth-child(even) { border-left: 1px solid var(--line); } .doors li:nth-child(n + 3) { border-top: 1px solid var(--line); }
+  @media (min-width: 62rem) { .doors ul { grid-template-columns: repeat(4, minmax(0, 1fr)); } .doors li:nth-child(n) { border-top: 0; } .doors li + li { border-left: 1px solid var(--line); } .doors li:first-child a { padding-left: var(--edge); } }
+  .row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .75rem 2rem; }
+  .shelf { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: clamp(1.75rem, 3vw, 2.75rem); border-block: 1px solid var(--line); } .shelf li { box-shadow: 1px 1px 0 var(--line); overflow: clip; } @media (min-width: 48rem) { .shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .shelf a { display: block; height: 100%; padding: clamp(1.25rem, 3vw, 3rem) clamp(1rem, 2.5vw, 2.25rem) clamp(1.25rem, 2vw, 2rem); color: var(--ink); text-decoration: none; perspective: 700px; background: linear-gradient(var(--mist), var(--mist)) bottom / 100% 0 no-repeat; transition: background-size .45s var(--ease); } @media (max-width: 47.99rem) { .shelf li:nth-child(odd) a { padding-left: var(--edge); } } @media (min-width: 48rem) { .shelf li:nth-child(3n + 1) a { padding-left: var(--edge); } } .shelf a:hover { background-size: 100% 100%; } .shelf img { width: min(100%, 17rem); margin-inline: auto; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(var(--s, 1)); transition: transform .4s var(--ease); } .shelf h3 { margin-top: 1.25rem; } .shelf p { color: var(--soft); margin-top: .2rem; max-width: 26em; }
+  .move { align-items: center; } .move .txt { display: grid; gap: 1.5rem; } figure { max-width: 34rem; width: 100%; margin-inline: auto; } figcaption { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-top: 1rem; } .try { display: none; } :global(html.js) .try { display: flex; } .try button { min-height: 2.75rem; padding: 0 1.1rem; border: 1px solid var(--soft); background: #fff; font-weight: 600; cursor: pointer; } .try button + button { border-left: 0; } .try button:hover:not([aria-disabled='true']) { background: var(--mint); } .try button[aria-disabled='true'] { color: var(--soft); cursor: default; } .try button:focus-visible { position: relative; z-index: 1; } .btns { margin-top: .5rem; }
+  .team { margin-top: clamp(1.5rem, 3vw, 2.5rem); border-top: 1px solid var(--line); } .team li { display: grid; gap: .75rem 2.5rem; padding: 1.75rem 0; border-bottom: 1px solid var(--line); } .bio { max-width: 36em; } .next span { display: block; } .next a { font-weight: 600; } @media (min-width: 52rem) { .team li { grid-template-columns: 4fr 6fr 2.4fr; } }
+  .find { display: grid; gap: 2rem; } .find h3 { font-size: 1.0625rem; margin-bottom: .35rem; } .find p + p { margin-top: .4rem; } @media (min-width: 36rem) { .find { grid-template-columns: 1fr 1fr; gap: 2.5rem; } }
+</style>
+<script>
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  // Each object turns towards the pointer
+  for (const a of document.querySelectorAll<HTMLElement>('.shelf a')) { const i = a.querySelector('img')!;
+    a.addEventListener('pointermove', (e) => { if (calm.matches || e.pointerType === 'touch') return; const b = a.getBoundingClientRect(); i.style.setProperty('--ry', `${((e.clientX - b.left) / b.width - .5) * 50}deg`); i.style.setProperty('--rx', `${(.5 - (e.clientY - b.top) / b.height) * 36}deg`); i.style.setProperty('--s', '1.08'); });
+    a.addEventListener('pointerleave', () => ['--rx', '--ry', '--s'].forEach((v) => i.style.removeProperty(v))); }
+  // The example booking can be moved along the arch
+  const f = document.getElementById('try')!, teeth = [...f.querySelectorAll<HTMLImageElement>('.tooth img')], btns = [...f.querySelectorAll<HTMLButtonElement>('[data-by]')]; let at = teeth.findIndex((t) => t.src.includes('picked'));
+  const show = () => btns.forEach((b) => b.setAttribute('aria-disabled', String(!teeth[at + +b.dataset.by!])));
+  btns.forEach((b) => b.addEventListener('click', () => { const n = at + +b.dataset.by!; if (!teeth[n]) return;
+    teeth[at].src = `/teeth/${at + 1}-open.webp`; teeth[n].src = `/teeth/${n + 1}-picked.webp`; at = n; const m = 480 + n * 30, h = Math.floor(m / 60), t = `${h % 12 || 12}${m % 60 ? ':30' : ''}`, ap = h < 12 ? 'am' : 'pm';
+    const el = f.querySelector('.time')!; el.querySelector('b')!.textContent = t; el.lastChild!.textContent = ' ' + ap; f.querySelector('[role=status]')!.textContent = `Moved to ${t} ${ap}`; show();
+    if (!calm.matches) teeth[n].animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.25)', offset: .55 }, { transform: 'none' }], { duration: 320, easing: 'ease-out' }); })); show();
+</script>

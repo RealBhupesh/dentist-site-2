@@ -1,0 +1,4 @@
+---
+import Base from '../layouts/Base.astro'; import { practice } from '../lib/practice.ts'; export const prerender = true;
+---
+<Base title="Page not found" private><div class="wrap head"><h1>This page isn’t here</h1><p class="lead">The link may be old. Try one of these, or call <a href={`tel:${practice.phone.href}`}>{practice.phone.display}</a>.</p><p class="btns"><a class="btn" href="/book">Book a visit</a><a class="btn btn--quiet" href="/">Go to the home page</a></p></div></Base>

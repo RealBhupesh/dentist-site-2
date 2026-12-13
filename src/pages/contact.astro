@@ -1,0 +1,17 @@
+---
+import Base from '../layouts/Base.astro'; import { practice } from '../lib/practice.ts'; import { hoursRows } from '../lib/hours.ts'; export const prerender = true;
+const a = practice.address, d = .004, map = `https://www.openstreetmap.org/export/embed.html?bbox=${a.lng - d * 1.7},${a.lat - d},${a.lng + d * 1.7},${a.lat + d}&layer=mapnik&marker=${a.lat},${a.lng}`;
+---
+<Base title="Contact and directions" description={`${practice.name}, ${a.street}, ${a.city}. Hours, parking, step-free access and phone number.`}>
+  <div class="wrap"><div class="head"><h1>Contact</h1></div>
+    <div class="grid"><div><h2>Call</h2><p class="big"><a href={`tel:${practice.phone.href}`}>{practice.phone.display}</a></p><p><a href={`mailto:${practice.email}`}>{practice.email}</a></p><p class="soft small">Please don’t email medical details.</p></div>
+      <div><h2>Visit</h2><address class="big">{a.street}<br />{a.city}, {a.region} {a.postal}</address><p><a href={a.directionsUrl}>Get directions</a></p></div>
+      <div><h2>Hours</h2><dl>{hoursRows().map((r) => <div><dt>{r.days}</dt><dd class="nums">{r.text}</dd></div>)}</dl></div></div>
+    <iframe title={`Map to ${practice.name}`} src={map} loading="lazy"></iframe></div>
+  <div class="wrap section split" id="getting-here"><h2>Getting here</h2><dl class="how">{practice.gettingHere.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}</dl></div>
+</Base>
+<style>
+  .grid { display: grid; gap: 2.5rem; margin-top: clamp(2rem, 5vw, 4rem); } @media (min-width: 56rem) { .grid { grid-template-columns: 1fr 1fr 1.2fr; gap: 3.5rem; } } h2 { font-size: 1.0625rem; font-stretch: 100%; letter-spacing: -.01em; margin-bottom: .6rem; } .split h2 { font-size: clamp(2rem, 3.9vw, 3.25rem); font-stretch: 108%; letter-spacing: -.034em; } .big { font-size: clamp(1.25rem, 1.9vw, 1.5rem); font-weight: 580; letter-spacing: -.02em; line-height: 1.35; margin-bottom: .5rem; } address { font-style: normal; }
+  .grid dl div { display: flex; justify-content: space-between; gap: 1.5rem; padding: .3rem 0; } iframe { width: 100%; height: clamp(20rem, 45vw, 32rem); margin-top: clamp(2.5rem, 5vw, 4rem); border: 0; border-radius: var(--r-panel); background: var(--mist); filter: grayscale(.85) contrast(.95); }
+  .how div { padding: 1.4rem 0; border-top: 1px solid var(--line); } .how dt { font-weight: 640; } .how dd { color: var(--soft); max-width: 36em; }
+</style>

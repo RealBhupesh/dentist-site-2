@@ -1,0 +1,131 @@
+---
+export const prerender = false;
+// Three plain steps, each its own URL, so Back, refresh, sharing and no-JavaScript all work.
+//   /book                                choose a visit
+//   /book?service=x                      choose a day and time   (add &move=token to move an existing booking)
+//   /book?service=x&date=d&time=hh:mm    leave details, then POST
+import Base from '../layouts/Base.astro'; import Choice from '../components/Choice.astro';
+import { practice, services, serviceBySlug, personById } from '../lib/practice.ts'; import { store, changeable } from '../lib/store.ts'; import { readContact, type Errors } from '../lib/contact.ts';
+import { openings, now, addDays, weekday, isDate, isTime, toMinutes, toHHMM, fmtDay, fmtTime } from '../lib/schedule.ts';
+const q = Astro.url.searchParams, at = now(), db = store();
+const moving = q.get('move') ? db.get(q.get('move')!) : undefined;
+if (q.get('move') && (!moving || !changeable(moving, at))) return Astro.redirect(moving ? `/booking/${moving.token}` : '/book', 303);
+const service = serviceBySlug(moving?.service ?? q.get('service'));
+const provider = service && service.visit.who.includes(q.get('provider') ?? '') ? q.get('provider')! : undefined;
+const free = (d: string) => (service ? openings(d, service, db.blocks(d, moving?.token), at, provider) : []);
+const link = (o: Record<string, string | undefined>) => { const p = new URLSearchParams(); const all: Record<string, string | undefined> = { service: service?.slug, provider, move: moving?.token, ...o }; for (const k in all) if (all[k]) p.set(k, all[k]!); return '/book?' + p; };
+
+let date = isDate(q.get('date')) ? q.get('date')! : undefined, time = isTime(q.get('time')) ? toMinutes(q.get('time')!) : undefined;
+let notice = '', errors: Errors = {}, values = { name: '', phone: '', email: '', patient: '' };
+let step = !service ? 1 : date && time !== undefined ? 3 : 2;
+
+if (Astro.request.method === 'POST' && step === 3) {
+  const form = await Astro.request.formData();
+  if (moving) {
+    const r = db.move(moving.token, { date: date!, time: time!, provider }, at);
+    if (r.ok) return Astro.redirect(`/booking/${moving.token}?moved=1`, 303);
+  } else if (!form.get('website')) { // a field people never see; only bots fill it in
+    const c = readContact(form); values = c.values; errors = c.errors;
+    if (c.contact) {
+      const r = db.create({ service: service!.slug, date: date!, time: time!, provider }, c.contact, at);
+      if (r.ok) return Astro.redirect(`/booking/${r.booking.token}?new=1`, 303);
+      if (r.reason === 'limit') Astro.response.status = 422, notice = `That phone number already has ${practice.booking.maxUpcomingPerPhone} upcoming visits. To book more, call ${practice.phone.display}.`;
+    } else Astro.response.status = 422;
+  }
+}
+if (step === 3 && !free(date!).some((o) => o.time === time)) { step = 2; notice = `${fmtTime(time!)} on ${fmtDay(date!)} isn’t open any more. Choose another time below.`; Astro.response.status = 409; }
+
+// Step 2: two weeks at a time, starting on a Sunday
+let weeks: { date: string; n: number; past: boolean }[] = [], last = addDays(at.date, practice.booking.horizonDays), from = '', page: string[] = [];
+if (step === 2) {
+  const base = addDays(at.date, -weekday(at.date));
+  if (!date || date < at.date || date > last) { date = undefined; for (let i = 0; i <= practice.booking.horizonDays && !date; i++) if (free(addDays(at.date, i)).length) date = addDays(at.date, i); date ??= at.date; }
+  from = addDays(base, Math.floor((Date.parse(date) - Date.parse(base)) / 864e5 / 14) * 14);
+  weeks = Array.from({ length: 14 }, (_, i) => { const d = addDays(from, i); return { date: d, n: free(d).length, past: d < at.date || d > last }; });
+}
+const times = step === 2 ? free(date!) : [], parts = [{ name: 'Morning', t: times.filter((o) => o.time < 720) }, { name: 'Afternoon', t: times.filter((o) => o.time >= 720) }].filter((p) => p.t.length);
+const firstOpen = (d: string) => { for (let i = 0; i < 14; i++) if (free(addDays(d, i)).length) return addDays(d, i); return d < at.date ? at.date : d; };
+const errs = Object.entries(errors), title = step === 1 ? 'What do you need?' : step === 2 ? (moving ? 'Choose a new time' : 'Choose a time') : moving ? 'Move your visit' : 'Your details';
+const who = step === 3 ? personById(provider ?? free(date!).find((o) => o.time === time)!.providers[0]) : undefined;
+const chosen = [{ label: 'Visit', value: service ? `${service.visit.name}, ${service.visit.minutes} minutes` : '', href: moving ? undefined : '/book' }, { label: 'Price without insurance', value: service?.visit.price.replace(/^./, (c) => c.toUpperCase()) ?? '' }];
+---
+<Base title={`${errs.length ? 'Error: ' : ''}${title}${step === 2 && !moving ? ` for a ${service!.visit.name.toLowerCase()}` : ''}`} private={step > 1} description="See every open time and book a visit online.">
+  <div class="wrap book">
+    <div class="head">
+      {!moving && <p class="soft">Step {step} of 3</p>}
+      <h1>{title}</h1>
+      {notice && <p class="notice" role="alert">{notice}</p>}
+    </div>
+
+    {step === 1 && <>
+      <ul class="kinds" role="list">{services.map((s) => <li><a href={`/book?service=${s.slug}`}><img src={`/images/${s.art}-sm.webp`} width="500" height="500" alt="" /><span class="n">{s.visit.name}</span><span class="soft">{s.visit.minutes} minutes</span><span class="p nums">{s.visit.price.replace(/^./, (c) => c.toUpperCase())}</span></a></li>)}</ul>
+      <p class="aside">Not sure, or in a lot of pain? Call <a href={`tel:${practice.phone.href}`}>{practice.phone.display}</a>.</p>
+    </>}
+
+    {step === 2 && <div class="cols">
+      <div>
+        <div class="cal-top"><h2>{fmtDay(from, 'long').split(', ')[1]} to {fmtDay(addDays(from, 13), 'long').split(', ')[1]}</h2>
+          <div class="arrows">{from > at.date && <a href={link({ date: firstOpen(addDays(from, -14)) })} aria-label="Earlier two weeks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7" /></svg></a>}{addDays(from, 14) <= last && <a href={link({ date: firstOpen(addDays(from, 14)) })} aria-label="Later two weeks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5 7 7-7 7" /></svg></a>}</div></div>
+        <ul class="cal" role="list">{weeks.map((d) => { const inner = <><span class="wd">{fmtDay(d.date, 'short').slice(0, 3)}</span><span class="vh"> {fmtDay(d.date).split(/[, ]+/)[1]} </span><span class="dn">{+d.date.slice(8)}</span><span class="vh">, </span><span class="ct">{d.n || ''}</span><span class="vh"> {d.n ? `open ${d.n === 1 ? 'time' : 'times'}` : d.past ? 'not available' : 'nothing open'}</span></>; return <li>{d.n ? <a href={link({ date: d.date })} aria-current={d.date === date ? 'date' : undefined}>{inner}</a> : <span class="no">{inner}</span>}</li>; })}</ul>
+        <p class="small soft key">The small number is how many times are open that day.</p>
+        <section class="times" aria-labelledby="day-h"><h2 id="day-h">{fmtDay(date!)}</h2>
+          {parts.length === 0 && <p>Nothing is open this day. Pick another, or call <a href={`tel:${practice.phone.href}`}>{practice.phone.display}</a>.</p>}
+          {parts.map((p) => <><h3>{p.name}</h3><ul role="list">{p.t.map((o) => <li><a href={link({ date, time: toHHMM(o.time) })}>{fmtTime(o.time)}</a></li>)}</ul></>)}
+        </section>
+      </div>
+      <aside aria-label="Your visit">
+        <Choice items={moving ? [{ label: 'Currently', value: `${fmtDay(moving.date)} at ${fmtTime(moving.start)}` }, chosen[0]] : chosen} />
+        <form action="/book" method="get"><input type="hidden" name="service" value={service!.slug} />{moving && <input type="hidden" name="move" value={moving.token} />}
+          <label for="provider">Who would you like to see?</label><div class="pick"><select id="provider" name="provider"><option value="">Anyone, for the most times</option>{service!.visit.who.map((id) => <option value={id} selected={id === provider}>{personById(id)!.name}</option>)}</select><button class="btn btn--quiet btn--small" type="submit">Show times</button></div></form>
+        {moving && <p><a href={`/booking/${moving.token}`}>Keep my current time</a></p>}
+      </aside>
+    </div>}
+
+    {step === 3 && <div class="cols">
+      <form method="post" action={link({ date, time: toHHMM(time!) })} novalidate id="details">
+        {moving ? <p class="lead">Your old time, {fmtDay(moving.date)} at {fmtTime(moving.start)}, will be released for someone else.</p> : <>
+          {errs.length > 0 && <div class="summary" role="alert" tabindex="-1" id="summary"><h2>{errs.length === 1 ? 'One thing to fix' : `${errs.length} things to fix`}</h2><ul>{errs.map(([k, m]) => <li><a href={`#${k === 'patient' ? 'patient-new' : k}`}>{m}</a></li>)}</ul></div>}
+          <div class="f"><label for="name">Full name <span>(required)</span></label><input id="name" name="name" autocomplete="name" maxlength="80" required value={values.name} aria-invalid={errors.name ? 'true' : undefined} aria-describedby="name-e" /><p class="e" id="name-e">{errors.name}</p></div>
+          <div class="f"><label for="phone">Phone number <span>(required)</span></label><input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="30" required value={values.phone} aria-invalid={errors.phone ? 'true' : undefined} aria-describedby="phone-h phone-e" /><p class="h" id="phone-h">We’ll only call if something about your visit changes.</p><p class="e" id="phone-e">{errors.phone}</p></div>
+          <div class="f"><label for="email">Email <span>(optional)</span></label><input id="email" name="email" type="email" autocomplete="email" maxlength="120" value={values.email} aria-invalid={errors.email ? 'true' : undefined} aria-describedby="email-e" /><p class="e" id="email-e">{errors.email}</p></div>
+          <fieldset class:list={["f", { bad: errors.patient }]} aria-describedby="patient-e"><legend>Have you been here before? <span>(required)</span></legend><div class="two"><label><input type="radio" id="patient-new" name="patient" value="new" required checked={values.patient === 'new'} /><span>No, I’m new</span></label><label><input type="radio" name="patient" value="existing" required checked={values.patient === 'existing'} /><span>Yes, I have</span></label></div><p class="e" id="patient-e">{errors.patient}</p></fieldset>
+          <p class="trap" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off" /></label></p>
+          <p class="medical">Please don’t include medical details here. We’ll ask for those securely before your visit.</p>
+        </>}
+        <div class="send"><button class="btn" type="submit">{moving ? 'Move to' : 'Book'} {fmtDay(date!, 'short')} at {fmtTime(time!)}</button>{moving ? <a href={`/booking/${moving.token}`}>Keep my current time</a> : <p class="small soft">You can change or cancel online. <a href="/privacy/">How we use your details</a></p>}</div>
+      </form>
+      <aside aria-label="Your visit"><Choice items={[{ label: 'When', value: `${fmtDay(date!)} at ${fmtTime(time!)}`, href: link({ date }) }, ...chosen.slice(0, 1), { label: 'With', value: who!.name }, chosen[1]]} /></aside>
+    </div>}
+  </div>
+</Base>
+<style>
+  .head { gap: .75rem; padding-top: clamp(2rem, 4vw, 3.5rem); } .head h1 { font-size: clamp(2.5rem, 5vw, 4rem); } .notice { margin-top: .75rem; padding: 1rem 1.25rem; border-radius: var(--r); background: var(--mist); box-shadow: inset 4px 0 0 var(--pine); font-weight: 600; max-width: 44rem; }
+  .cols { display: grid; gap: 3rem clamp(2.5rem, 7vw, 7rem); margin-top: clamp(2rem, 4vw, 3rem); align-items: start; } @media (min-width: 60rem) { .cols { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); } }
+  aside { display: grid; gap: 1.5rem; }
+  .kinds { margin-top: clamp(1.5rem, 3vw, 2.5rem); border-top: 1px solid var(--line); } .kinds li { border-bottom: 1px solid var(--line); } .kinds a { display: grid; grid-template-columns: 4.5rem 1fr auto; gap: 0 clamp(1rem, 3vw, 2rem); align-items: center; padding: 1rem 0; color: var(--ink); text-decoration: none; } .kinds img { grid-row: 1 / 3; width: 4.5rem; padding: .6rem; border-radius: var(--r); background: var(--mist); transition: background-color .2s; } .kinds a:hover img { background: var(--mint); } .kinds a:hover .n { text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; } .n { align-self: end; font-size: clamp(1.1875rem, 2vw, 1.5rem); font-weight: 580; letter-spacing: -.02em; line-height: 1.25; } .kinds .soft { grid-column: 2; align-self: start; } .p { grid-column: 3; grid-row: 1 / 3; font-weight: 600; } .aside { margin-top: 2rem; }
+  .cal-top { display: flex; justify-content: space-between; align-items: center; min-height: 2.75rem; } .cal-top h2 { font-size: 1.1875rem; letter-spacing: -.015em; font-stretch: 100%; } .arrows { display: flex; gap: .5rem; } .arrows a { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: var(--r); background: var(--mist); color: var(--ink); } .arrows a:hover { background: var(--line); } .arrows svg { width: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
+  .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(.25rem, 1vw, .5rem); margin-top: 1rem; } .cal a, .no { position: relative; display: grid; justify-items: center; align-content: center; gap: .1rem; min-height: clamp(4.75rem, 10vw, 6.25rem); border-radius: var(--r); text-decoration: none; color: var(--ink); line-height: 1.2; } .cal a { background: var(--mist); } .cal a:hover { background: var(--line); } .cal a[aria-current] { background: var(--pine); color: #fff; } .wd { font-size: .875rem; } .dn { font-size: clamp(1.25rem, 2.4vw, 1.625rem); font-weight: 600; letter-spacing: -.03em; } .ct { min-height: 1.2em; font-size: .875rem; font-weight: 600; } .cal a[aria-current] .ct { color: var(--mint); } .no { color: var(--soft); } .no .dn { font-weight: 400; } .key { margin-top: .75rem; }
+  .times { margin-top: 2.5rem; } .times h2 { font-size: clamp(1.5rem, 2.6vw, 2rem); } .times h3 { margin: 1.5rem 0 .75rem; font-size: 1rem; } .times h2 + p { margin-top: 1rem; } .times ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.75rem, 1fr)); gap: .5rem; } .times a { display: grid; place-items: center; min-height: 3.25rem; border-radius: var(--r); box-shadow: inset 0 0 0 1.5px var(--pine); font-weight: 600; text-decoration: none; transition: background-color .15s; } .times a:hover { background: var(--mint); color: var(--ink); } .times a:focus-visible, .cal a:focus-visible, .arrows a:focus-visible, .kinds a:focus-visible { border-radius: var(--r); }
+  aside label { display: block; font-weight: 600; margin-bottom: .5rem; } .pick { display: grid; gap: .6rem; }
+  input:not([type='radio']), select { width: 100%; min-height: 3.375rem; padding: .6rem 1rem; border: 1.5px solid var(--soft); border-radius: var(--r); background: #fff; font-size: 1.0625rem; } input:not([type='radio']):hover, select:hover { border-color: var(--ink); } input:focus-visible, select:focus-visible { border-radius: var(--r); outline-offset: 1px; } select { appearance: none; padding-right: 3rem; background: no-repeat right 1rem center / 1.1rem url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230A261E' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 9 7 7 7-7'/%3E%3C/svg%3E"); }
+  #details { display: grid; gap: 1.1rem; max-width: 36rem; } .f label, legend { display: block; font-weight: 600; margin-bottom: .45rem; } .f label span, legend span { font-weight: 400; color: var(--soft); } .h { margin-top: .4rem; font-size: .9375rem; color: var(--soft); }
+  .e { min-height: 1.5rem; margin-top: .3rem; font-size: .9375rem; font-weight: 600; line-height: 1.5rem; color: #A3210F; } [aria-invalid] { border-color: #A3210F !important; box-shadow: inset 0 0 0 1px #A3210F; } /* room for the message is always there, so fixing a field never moves the next one */
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; } .two label { position: relative; margin: 0; } .two input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; } .two label span { display: grid; place-items: center; min-height: 3.375rem; padding: .5rem; border-radius: var(--r); box-shadow: inset 0 0 0 1.5px var(--soft); font-weight: 600; color: var(--ink); text-align: center; } .two input:hover + span { box-shadow: inset 0 0 0 1.5px var(--ink); } .two input:checked + span { background: var(--mint); box-shadow: inset 0 0 0 2px var(--pine); } .two input:focus-visible + span { outline: 3px solid var(--pine); outline-offset: 2px; }
+  .bad .two:not(:has(:checked)) span { box-shadow: inset 0 0 0 2px #A3210F; }
+  @media (forced-colors: active) { .two input:checked + span { outline: 3px solid Highlight; } }
+  .trap { position: absolute; left: -9999px; } .medical { padding: 1rem 1.25rem; border-radius: var(--r); background: var(--mist); } .send { display: grid; gap: 1rem; justify-items: start; margin-top: .5rem; } .send .btn { min-width: min(100%, 18rem); }
+  .summary { padding: 1.25rem 1.5rem; border: 2px solid #A3210F; border-radius: var(--r); } .summary h2 { font-size: 1.25rem; letter-spacing: -.015em; margin-bottom: .4rem; } .summary ul { padding-left: 1.1rem; } .summary a { color: #A3210F; font-weight: 600; display: inline-block; padding-block: .15rem; }
+</style>
+<script>
+  // Everything here is a convenience. The server checks and shows the same errors without it.
+  document.getElementById('summary')?.focus();
+  document.getElementById('provider')?.closest('form')?.addEventListener('submit', (e) => { const s = document.getElementById('provider') as HTMLSelectElement; if (!s.value) s.disabled = true; void e; });
+  const form = document.getElementById('details') as HTMLFormElement | null;
+  const fixed: Record<string, (v: string) => boolean> = { name: (v) => v.trim() !== '', phone: (v) => /^1?\d{10}$/.test(v.replace(/\D/g, '')), email: (v) => v.trim() === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()), patient: (v) => v !== '' };
+  form?.addEventListener('input', (e) => { const i = e.target as HTMLInputElement; if (!fixed[i.name]?.(i.value)) return; i.removeAttribute('aria-invalid'); const m = document.getElementById(i.name + '-e'); if (m) m.textContent = ''; });
+  // If someone else takes the time first, keep what was typed for the next try. This tab only, and cleared once booked.
+  const fields = () => [...(form?.elements ?? [])].filter((i): i is HTMLInputElement => i instanceof HTMLInputElement && i.name in fixed);
+  try { const kept = JSON.parse(sessionStorage.getItem('details') ?? 'null'); if (kept) for (const i of fields()) { if (i.type === 'radio') { if (!form!.querySelector('[name=patient]:checked')) i.checked = kept.patient === i.value; } else i.value ||= kept[i.name] ?? ''; } } catch {}
+  let sent = false; form?.addEventListener('submit', (e) => { if (sent) e.preventDefault(); sent = true; try { sessionStorage.setItem('details', JSON.stringify(Object.fromEntries(new FormData(form)))); } catch {} });
+  addEventListener('pageshow', () => { sent = false; });
+</script>

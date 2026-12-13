@@ -1,0 +1,12 @@
+---
+import Base from '../layouts/Base.astro'; import { practice } from '../lib/practice.ts'; export const prerender = true;
+const t = practice.accessibility as { lastTested: string | null; tests: string[]; notYet?: string; knownIssues: string[] };
+---
+<Base title="Accessibility statement" description="The standard this site is built to, how it was tested, and how to report a problem.">
+  <div class="wrap"><div class="head"><h1>Accessibility</h1><p class="lead">Everyone should be able to find us and book a visit. If something here gets in your way, tell us and we’ll help right away.</p></div>
+    <div class="prose"><h2>If you hit a problem</h2><p>Call <a href={`tel:${practice.phone.href}`}>{practice.phone.display}</a> or email <a href={`mailto:${practice.email}`}>{practice.email}</a>. Tell us the page and what happened. We reply within two business days, and we can book your visit by phone while you wait.</p>
+      <h2>What we aim for</h2><p>We build to the Web Content Accessibility Guidelines (WCAG) 2.1, level AA.</p>
+      <h2>How we tested</h2>{t.lastTested ? <><p>Last tested {new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(t.lastTested))}.</p><ul>{t.tests.map((x) => <li>{x}</li>)}</ul>{t.notYet && <p>{t.notYet}</p>}</> : <p>Testing of this version isn’t finished yet.</p>}
+      <h2>Known problems</h2>{t.knownIssues.length ? <ul>{t.knownIssues.map((x) => <li>{x}</li>)}</ul> : <p>None that we know of. Please tell us if you find one.</p>}
+      <h2>The map</h2><p>The map on our contact page comes from OpenStreetMap and may be hard to use with a keyboard or screen reader. The same page has our address, parking and walking directions in text.</p></div></div>
+</Base>

@@ -1,0 +1,34 @@
+---
+import '@fontsource-variable/mona-sans/wdth.css';
+import '../styles/global.css';
+import Header from '../components/Header.astro'; import Footer from '../components/Footer.astro';
+import { practice } from '../lib/practice.ts'; import { themeCSS } from '../lib/theme.ts'; import { schemaHours } from '../lib/hours.ts';
+interface Props { title: string; description?: string; home?: boolean; private?: boolean }
+const { title, description = practice.description, home = false, private: hidden = false } = Astro.props;
+const full = home ? `${practice.name}: ${title}` : `${title} | ${practice.name}`, a = practice.address;
+const schema = { '@context': 'https://schema.org', '@type': 'Dentist', name: practice.name, url: practice.siteUrl, telephone: practice.phone.href, email: practice.email, image: practice.siteUrl + '/og.png',
+  address: { '@type': 'PostalAddress', streetAddress: a.street, addressLocality: a.city, addressRegion: a.region, postalCode: a.postal, addressCountry: a.country }, geo: { '@type': 'GeoCoordinates', latitude: a.lat, longitude: a.lng }, openingHoursSpecification: schemaHours };
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{full}</title>
+    <meta name="description" content={description} />
+    {(hidden || practice.demo) && <meta name="robots" content="noindex" />}
+    {!hidden && <><link rel="canonical" href={new URL(Astro.url.pathname, practice.siteUrl)} /><meta property="og:title" content={full} /><meta property="og:description" content={description} /><meta property="og:type" content="website" /><meta property="og:image" content={practice.siteUrl + '/og.png'} /><meta name="twitter:card" content="summary_large_image" /></>}
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#ffffff" />
+    <style is:inline set:html={themeCSS}></style>
+    <script is:inline>document.documentElement.classList.add('js')</script>
+    {home && !practice.demo && <script is:inline type="application/ld+json" set:html={JSON.stringify(schema).replace(/</g, '\\u003c')} />}
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to main content</a>
+    <Header />
+    <main id="main" tabindex="-1"><slot /></main>
+    <Footer />
+  </body>
+</html>
+<style is:global>main:focus { outline: none; }</style>

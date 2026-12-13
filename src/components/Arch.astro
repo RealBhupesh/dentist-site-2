@@ -1,0 +1,37 @@
+---
+// The day's schedule as an upper arch. Sixteen teeth, sixteen half-hour starts, left back tooth first.
+// They are ordinary radio buttons, so arrow keys, screen readers and the no-JavaScript form all work.
+import arch from '../data/arch.json'; import { fmtTime, toHHMM } from '../lib/schedule.ts';
+interface Props { start: number; open: number[]; picked?: number; still?: boolean }
+const { start, open, picked, still = false } = Astro.props;
+const teeth = arch.teeth.map((t, i) => ({ ...t, n: i + 1, time: start + i * 30 }));
+const box = (t: (typeof teeth)[number]) => `left:${t.x}%;top:${t.y}%;width:${t.w}%;height:${t.h}%`;
+// Where each tooth flies in from: outwards from the middle of the arch, spinning, fixed per tooth so it looks the same every time
+const from = (t: (typeof teeth)[number]) => { const dx = t.x + t.w / 2 - 50, dy = t.y + t.h / 2 - 55, k = t.n * 2.4; return `;--fx:${(dx * 1.5 + Math.sin(k) * 14).toFixed(0)}vmin;--fy:${(dy * 1.3 + Math.cos(k) * 12).toFixed(0)}vmin;--fr:${(Math.sin(k * 1.7) * 260).toFixed(0)}deg;--i:${Math.abs(t.n - 8.5) - .5}`; };
+---
+<div class:list={['arch', { still }]} style={`aspect-ratio:${arch.ratio}`}>
+  {still
+    ? teeth.map((t) => <span class="tooth" style={box(t)}><img src={`/teeth/${t.n}-${t.time === picked ? 'picked' : 'open'}.webp`} alt="" loading="lazy" /></span>)
+    : teeth.map((t) => { const free = open.includes(t.time); return (
+      <label class:list={['tooth', { taken: !free }]} style={box(t) + from(t)}>
+        <input type="radio" name="time" value={toHHMM(t.time)} checked={t.time === picked} disabled={!free} data-label={fmtTime(t.time)} />
+        <img class="w" src={`/teeth/${t.n}-open.webp`} alt="" /><img class="g" src={`/teeth/${t.n}-picked.webp`} alt="" />
+        <span class="vh">{fmtTime(t.time)}{!free && ', taken'}</span>
+      </label>); })}
+  <slot />
+</div>
+<style>
+  .arch { position: relative; width: 100%; }
+  .tooth { position: absolute; display: block; } .tooth img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .arch:not(.still) { transform-style: preserve-3d; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .5s var(--ease); }
+  label { cursor: pointer; transform: translate3d(var(--x, 0px), var(--y, 0px), var(--z, 0px)) scale(var(--s, 1)); transition: transform .28s var(--ease); animation: fly 1.15s cubic-bezier(.16, 1, .3, 1) backwards; animation-delay: calc(var(--i) * 45ms + 80ms); }
+  @keyframes fly { from { opacity: 0; transform: translate3d(var(--fx), var(--fy), 420px) rotate(var(--fr)) scale(.6); } 35% { opacity: 1; } }
+  :global(.swapped) label { animation: turn .5s var(--ease) backwards; animation-delay: calc(var(--i) * 26ms); }
+  @keyframes turn { from { opacity: 0; transform: rotateX(-110deg) scale(.7); } } label.taken { cursor: default; } .taken img { opacity: .16; }
+  label:not(.taken):hover { --s: 1.1; z-index: 2; }
+  .g { opacity: 0; transition: opacity .15s; } input:checked ~ .g { opacity: 1; } label:has(:checked) { --s: 1.14; z-index: 3; }
+  .still .tooth img { position: static; }
+  input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+  label:has(:focus-visible) { outline: 3px solid #fff; outline-offset: 2px; border-radius: 35%; z-index: 4; }
+  @media (forced-colors: active) { label:has(:checked) { outline: 4px solid Highlight; } label.taken { opacity: .4; } }
+</style>

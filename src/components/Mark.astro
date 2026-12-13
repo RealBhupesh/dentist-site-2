@@ -1,0 +1,5 @@
+---
+const dots = [[4, 25], [4.6, 16.2], [9, 8.6], [16, 5.4], [23, 8.6], [27.4, 16.2], [28, 25]];
+---
+<svg viewBox="0 0 32 30" width="34" height="32" aria-hidden="true">{dots.map(([x, y], i) => <circle cx={x} cy={y} r={i === 4 ? 4 : 3.3} class={i === 4 ? 'on' : ''} />)}</svg>
+<style>circle { fill: currentColor; } .on { fill: var(--mint); }</style>

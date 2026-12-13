@@ -1,0 +1,19 @@
+---
+import Base from '../layouts/Base.astro'; import { team, services, DAYS } from '../lib/practice.ts'; export const prerender = true;
+const list = (a: string[]) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : a[0]);
+---
+<Base title="Our team" description="Meet the dentists and hygienists, and see which days each one works.">
+  <div class="wrap"><div class="head"><h1>Our team</h1><p class="lead">Four people, so you’ll see the same faces each time. You can book any of them by name.</p></div>
+    <ul role="list" class="people">{team.map((p) => <li>
+      {p.photo && <img src={p.photo} alt={`${p.name}, ${p.role.toLowerCase()}`} width="900" height="1000" loading="lazy" />}
+      <div class="who"><h2>{p.name}</h2><p class="soft">{p.role}</p></div>
+      <div class="more"><p>{p.bio}</p>
+        <div class="week"><p class="vh">In the office on {list(p.days.map((d) => DAYS[d]))}.</p><ul role="list" aria-hidden="true">{[1, 2, 3, 4, 5, 6].map((d) => <li class:list={{ in: p.days.includes(d) }}>{DAYS[d].slice(0, 3)}</li>)}</ul></div>
+        <p class="soft">Book for: {list(services.filter((s) => s.visit.who.includes(p.id)).map((s) => s.visit.name.toLowerCase()))}</p>
+        <p><a href={`/book?service=${services.find((s) => s.visit.who.includes(p.id))!.slug}&provider=${p.id}`}>See open times with {p.name}</a></p></div></li>)}</ul></div>
+</Base>
+<style>
+  .people { margin-top: clamp(2.5rem, 6vw, 5rem); } .people > li { display: grid; gap: 1.25rem clamp(2rem, 5vw, 5rem); padding: clamp(2rem, 4vw, 3rem) 0; border-top: 1px solid var(--line); } @media (min-width: 52rem) { .people > li { grid-template-columns: 5fr 7fr; } } .people img { border-radius: var(--r-panel); }
+  h2 { font-size: clamp(1.75rem, 3.2vw, 2.625rem); } .who p { margin-top: .35rem; } .more { display: grid; gap: 1.1rem; } .more > p:first-child { font-size: 1.1875rem; line-height: 1.5; max-width: 34em; }
+  .week ul { display: flex; flex-wrap: wrap; gap: .35rem; } .week li { min-width: 3.4rem; padding: .35rem .6rem; text-align: center; border-radius: .5rem; font-size: .9375rem; color: var(--soft); } .week .in { background: var(--mint); color: var(--ink); font-weight: 600; }
+</style>

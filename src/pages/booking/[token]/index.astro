@@ -1,0 +1,39 @@
+---
+export const prerender = false;
+import Base from '../../../layouts/Base.astro'; import Ticket from '../../../components/Ticket.astro'; import { practice } from '../../../lib/practice.ts';
+import { store, changeable } from '../../../lib/store.ts'; import { fmtDay, fmtTime } from '../../../lib/schedule.ts';
+const db = store(), token = Astro.params.token!, q = Astro.url.searchParams;
+if (Astro.request.method === 'POST') { const f = await Astro.request.formData(); if (f.get('action') === 'cancel') db.cancel(token); return Astro.redirect(`/booking/${token}`, 303); }
+const b = db.get(token); if (!b) Astro.response.status = 404;
+const can = b && changeable(b), off = b?.status === 'cancelled', when = b && `${fmtDay(b.date)} at ${fmtTime(b.start)}`, a = practice.address;
+const title = !b ? 'We can’t find that booking' : off ? 'Your visit is cancelled' : !can ? 'This visit has passed' : q.has('new') ? 'You’re booked' : q.has('moved') ? 'Your visit has moved' : 'Your visit';
+---
+<Base title={title} private>
+  <div class="wrap split page">
+    <div class="txt">
+      <h1>{title}</h1>
+      {!b && <><p class="lead">The link may be incomplete, or the visit was more than {practice.booking.keepDaysAfterVisit} days ago. Call <a href={`tel:${practice.phone.href}`}>{practice.phone.display}</a> and we’ll look it up.</p><p class="btns"><a class="btn" href="/book">Book a visit</a></p></>}
+      {b && off && <><p class="lead">{when} is free for someone else now. You don’t need to do anything.</p><p class="btns"><a class="btn" href={`/book?service=${b.service}`}>Book another time</a></p></>}
+      {b && !off && !can && <p class="btns"><a class="btn" href="/book">Book your next visit</a></p>}
+      {b && can && <>
+        <p class="lead">{when}, at {a.street}, {a.city}. {b.patient === 'new' ? 'Bring a photo ID and your insurance card.' : 'Bring your insurance card if it has changed.'}</p>
+        <div class="keep"><h2>Keep this link</h2><p>It’s the only way to change your visit online. Anyone who has it can change the visit too. {practice.demo && 'This demo doesn’t send emails or texts.'}</p>
+          <p class="btns"><button class="btn" type="button" id="copy" hidden>Copy link</button><a class="btn btn--quiet" href={`/booking/${b.token}/calendar.ics`}>Add to calendar</a></p><p class="vh" role="status" id="copied"></p></div>
+        <div class="change"><h2>Need to change it?</h2><p class="btns"><a class="btn btn--quiet" href={`/book?move=${b.token}`}>Change time</a></p>
+          <details><summary>Cancel this visit</summary><form method="post"><p>This frees {when} for someone else. You can’t undo it, but you can book again.</p><button class="btn" name="action" value="cancel">Cancel my visit</button></form></details></div>
+      </>}
+    </div>
+    {b && <Ticket {...b} code={b.ref} cancelled={off} />}
+  </div>
+</Base>
+<style>
+  .page { padding-top: clamp(2rem, 5vw, 4rem); align-items: start; } @media (min-width: 56rem) { .page { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); } }
+  .txt { display: grid; gap: 1.5rem; } h1 { font-size: clamp(2.75rem, 6vw, 4.75rem); } h2 { font-size: 1.25rem; letter-spacing: -.015em; font-stretch: 100%; margin-bottom: .35rem; } .btns { margin-top: 1rem; } .keep, .change { padding-top: 1.5rem; border-top: 1px solid var(--line); } .keep p { max-width: 34em; }
+  details { margin-top: 1rem; } summary { display: inline-block; padding: .5rem 0; cursor: pointer; text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; color: var(--pine); } form { display: grid; gap: 1rem; justify-items: start; padding-top: .5rem; max-width: 34em; }
+</style>
+<script>
+  const b = document.getElementById('copy') as HTMLButtonElement | null;
+  if (b && navigator.clipboard) { b.hidden = false; b.addEventListener('click', async () => { const s = document.getElementById('copied')!; try { await navigator.clipboard.writeText(location.origin + location.pathname); b.textContent = 'Link copied'; s.textContent = 'Link copied'; } catch { s.textContent = 'Copying is blocked. Copy the address from your browser instead.'; s.classList.remove('vh'); } }); }
+  try { sessionStorage.removeItem('details'); } catch {}
+  if (location.search) history.replaceState(null, '', location.pathname); // a saved or shared link shouldn't say "You're booked" forever
+</script>

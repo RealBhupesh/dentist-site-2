@@ -1,0 +1,9 @@
+---
+import { practice } from '../lib/practice.ts';
+---
+<div class="split"><div class="txt"><h2>Know the price before you sit down</h2><p class="lead">This is what you’d pay without insurance. With it, you’ll usually pay less, and we’ll tell you how much before we start.</p></div>
+  <div><dl>{practice.prices.map(([n, p]) => <div><dt>{n}</dt><dd class="nums">{p}</dd></div>)}</dl>
+    <h3>Insurance we accept</h3><p>{practice.insurance.slice(0, -1).join(', ')} and {practice.insurance.at(-1)}. Don’t see yours? Call <a href={`tel:${practice.phone.href}`}>{practice.phone.display}</a> and we’ll check.</p></div></div>
+<style>
+  .txt { display: grid; gap: 1.5rem; align-content: start; } dl { border-top: 1px solid var(--line); margin-bottom: 2rem; } dl div { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: 1.1rem 0; border-bottom: 1px solid var(--line); font-size: clamp(1.125rem, 1.7vw, 1.375rem); letter-spacing: -.015em; } dd { font-weight: 600; text-align: right; } h3 { font-size: 1.0625rem; margin-bottom: .35rem; }
+</style>

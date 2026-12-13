@@ -1,0 +1,21 @@
+---
+// The booking as an object: used on the confirmation page, and as the example on the home page.
+import Arch from './Arch.astro'; import { personById, serviceBySlug } from '../lib/practice.ts'; import { fmtDay, fmtTime, hoursOn } from '../lib/schedule.ts';
+interface Props { service: string; provider: string; date: string; start: number; minutes: number; code: string; cancelled?: boolean }
+const b = Astro.props, s = serviceBySlug(b.service)!;
+---
+<div class:list={['ticket on-pine', { off: b.cancelled }]}>
+  <div class="art"><Arch still start={hoursOn(b.date)?.[0] ?? 480} open={[]} picked={b.cancelled ? -1 : b.start}><p class="time"><b>{fmtTime(b.start).split(' ')[0]}</b> {fmtTime(b.start).split(' ')[1]}</p></Arch></div>
+  <dl>
+    <div><dt>Day</dt><dd>{fmtDay(b.date)}</dd></div>
+    <div><dt>Visit</dt><dd>{s.visit.name}, {b.minutes} minutes</dd></div>
+    <div><dt>With</dt><dd>{personById(b.provider)!.name}</dd></div>
+    <div><dt>Booking code</dt><dd class="nums">{b.code}</dd></div>
+  </dl>
+</div>
+<style>
+  .ticket { padding: clamp(1.5rem, 3vw, 2.5rem); border-radius: var(--r-panel); background: radial-gradient(120% 90% at 50% 0, color-mix(in srgb, var(--pine), #fff 9%), var(--pine) 70%); color: #fff; }
+  .art { max-width: 19rem; margin-inline: auto; } .time { position: absolute; inset: 48% 0 auto; text-align: center; letter-spacing: -.02em; font-size: 1.125rem; } .time b { font-size: clamp(2.25rem, 4vw, 3rem); font-weight: 560; font-stretch: 108%; letter-spacing: -.05em; }
+  dl { margin-top: 1.5rem; } dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1.5rem; padding: .8rem 0; border-top: 1px solid rgb(255 255 255 / .18); } dt { color: color-mix(in srgb, #fff 80%, var(--pine)); } dd { font-weight: 600; }
+  .off .time { text-decoration: line-through; } .off .art { opacity: .55; }
+</style>

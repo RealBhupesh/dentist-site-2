@@ -1,0 +1,89 @@
+---
+import Arch from './Arch.astro'; import { practice, serviceBySlug, personById } from '../lib/practice.ts';
+import { openings, now, addDays, hoursOn, fmtDay, fmtTime, isDate } from '../lib/schedule.ts'; import { store } from '../lib/store.ts';
+const service = serviceBySlug('cleanings')!, at = now(), free = (d: string) => openings(d, service, store().blocks(d), at);
+// Days with at least one open time, for the arrows
+const days: string[] = []; for (let i = 0; i <= practice.booking.horizonDays && days.length < 12; i++) { const d = addDays(at.date, i); if (free(d).length) days.push(d); }
+const asked = Astro.url.searchParams.get('day'), day = isDate(asked) && days.includes(asked) ? asked : days[0], k = days.indexOf(day), open = day ? free(day) : [];
+const first = open.find((o) => o.time >= 9 * 60) ?? open[0], start = hoursOn(days[0] ?? '2026-01-05')?.[0] ?? 480;
+const rel = day === at.date ? 'Today' : day === addDays(at.date, 1) ? 'Tomorrow' : fmtDay(day ?? at.date, 'long').split(',')[0];
+const who = Object.fromEntries(open.map((o) => [fmtTime(o.time), personById(o.providers[0])!.name]));
+---
+<form class="on-pine" id="hero-book" action="/book" method="get" aria-labelledby="hero-day">
+  {day ? <>
+    <input type="hidden" name="service" value={service.slug} /><input type="hidden" name="date" value={day} />
+    <div class="day">
+      {k > 0 ? <a class="step" data-day href={`/?day=${days[k - 1]}#hero-book`} aria-label={`Earlier: ${fmtDay(days[k - 1])}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7" /></svg></a> : <span class="step"></span>}
+      <h2 id="hero-day"><span>{rel}</span> {fmtDay(day, 'long').split(', ')[1]}</h2>
+      {k < days.length - 1 ? <a class="step" data-day href={`/?day=${days[k + 1]}#hero-book`} aria-label={`Later: ${fmtDay(days[k + 1])}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5 7 7-7 7" /></svg></a> : <span class="step"></span>}
+    </div>
+    <fieldset>
+      <legend class="vh">Start time for a {service.visit.name.toLowerCase()} on {fmtDay(day)}</legend>
+      <Arch start={start} open={open.map((o) => o.time)} picked={first.time}>
+        <div class="read" aria-hidden="true">
+          <p class="big"><b>{fmtTime(first.time).split(' ')[0]}</b><span>{fmtTime(first.time).split(' ')[1]}</span></p>
+          <p class="with" data-who={JSON.stringify(who)}>with {personById(first.providers[0])!.name}</p>
+        </div>
+      </Arch>
+    </fieldset>
+    <div class="foot">
+      <p><strong>{service.visit.name}</strong><br />1 hour, {service.visit.price}</p>
+      <button class="btn btn--mint" type="submit">Book <span class="nojs">this time</span><span class="t" data-time>{fmtTime(first.time)}</span></button>
+    </div>
+    <p class="vh" aria-live="polite" id="hero-live"></p>
+  </> : <div class="none"><h2 id="hero-day">Every online time is taken</h2><p>Call <a href={`tel:${practice.phone.href}`}>{practice.phone.display}</a> and we’ll find you a time.</p></div>}
+</form>
+<style>
+  form { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: clamp(.75rem, 1.6vh, 1.25rem); color: #fff; width: 100%; max-width: 40rem; margin-inline: auto; scroll-margin-top: 6rem; }
+  .day { display: flex; align-items: center; justify-content: center; gap: 1rem; } h2 { flex: 0 1 16rem; min-width: 0; font-size: clamp(1.0625rem, 1.7vw, 1.375rem); line-height: 1.2; text-align: center; letter-spacing: -.02em; font-stretch: 100%; font-weight: 500; } h2 span { font-weight: 640; }
+  .step { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; color: #fff; } a.step { border: 1px solid rgb(255 255 255 / .35); } a.step:hover { background: #fff; color: var(--ink); } .step svg { width: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: square; }
+  fieldset { min-width: 0; width: 100%; max-width: min(37rem, max(18rem, (100svh - 25rem) * 1.18)); margin-inline: auto; perspective: 900px; }
+  .read { position: absolute; inset: 38% 18% auto; text-align: center; pointer-events: none; transform: translateZ(50px); }
+  .big { display: flex; justify-content: center; align-items: baseline; gap: .12em; font-size: clamp(3rem, min(8vw, 13vh), 7rem); line-height: 1; letter-spacing: -.055em; } .big b { display: inline-block; font-weight: 560; font-stretch: 108%; } .big span { font-size: .32em; letter-spacing: -.02em; font-weight: 500; }
+  .with { margin-top: .5rem; color: color-mix(in srgb, #fff 80%, var(--pine)); }
+  .foot { display: flex; align-items: stretch; justify-content: space-between; border: 1px solid rgb(255 255 255 / .35); } .foot p { padding: .7rem 1.1rem; line-height: 1.35; } .foot .btn { min-width: 11rem; gap: .3em; border-radius: 0; } .foot .btn:focus-visible { outline-offset: -5px; outline-color: var(--ink); border-radius: 0; }
+  :global(html.js) .nojs { display: none; } :global(html:not(.js)) .t, :global(html:not(.js)) .read { display: none; } a { color: #fff; } .none { display: grid; gap: .75rem; padding-block: 4rem; text-align: center; }
+  @media (max-width: 26rem) { .foot { display: grid; grid-template-columns: 1fr; } }
+</style>
+<script>
+  const form = () => document.getElementById('hero-book') as HTMLFormElement, still = matchMedia('(prefers-reduced-motion: reduce)');
+  const teeth = () => [...form().querySelectorAll<HTMLElement>('label.tooth')];
+  let last = '';
+  function read(moved = false) {
+    const f = form(), r = f.querySelector<HTMLInputElement>('input[name=time]:checked'); if (!r) return;
+    const label = r.dataset.label!, [n, ap] = label.split(' '), w = f.querySelector<HTMLElement>('.with')!, big = f.querySelector<HTMLElement>('.big b')!;
+    big.textContent = n; f.querySelector('.big span')!.textContent = ap; f.querySelector('[data-time]')!.textContent = label; w.textContent = 'with ' + JSON.parse(w.dataset.who!)[label];
+    if (moved && !still.matches) {
+      const up = r.value > last ? 1 : -1; big.animate([{ transform: `translateY(${up * 45}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.9,.25,1)' });
+      const all = teeth(), j = all.indexOf(r.closest('label')!); // a hop runs outwards from the chosen tooth
+      all.forEach((t, i) => { const d = Math.abs(i - j); t.animate([{ transform: 'none' }, { transform: `translate3d(0, ${-16 + d}px, 40px)`, offset: .35 }, { transform: 'none' }], { duration: 420, delay: d * 26, easing: 'cubic-bezier(.4,0,.2,1)', composite: 'add' }); });
+    }
+    last = r.value;
+  }
+  document.addEventListener('change', (e) => { if ((e.target as Element).closest('#hero-book')) read(true); });
+
+  // The arch leans towards the pointer, and nearby teeth rise to meet it. Only while the pointer moves.
+  const stage = form().closest<HTMLElement>('section') ?? form(); let frame = 0, x = 0, y = 0;
+  const settle = () => { const a = form().querySelector<HTMLElement>('.arch'); a?.style.setProperty('--rx', '0deg'); a?.style.setProperty('--ry', '0deg'); teeth().forEach((t) => ['--x', '--y', '--z'].forEach((v) => t.style.removeProperty(v))); };
+  stage.addEventListener('pointermove', (e) => {
+    if (still.matches || e.pointerType === 'touch') return; x = e.clientX; y = e.clientY;
+    frame ||= requestAnimationFrame(() => { frame = 0; const a = form().querySelector<HTMLElement>('.arch'); if (!a) return;
+      const s = stage.getBoundingClientRect(), b = a.parentElement!.getBoundingClientRect(), reach = b.width * .34;
+      a.style.setProperty('--ry', `${(((x - s.left) / s.width - .5) * 22).toFixed(2)}deg`); a.style.setProperty('--rx', `${((.5 - (y - s.top) / s.height) * 18).toFixed(2)}deg`);
+      for (const t of teeth()) { const dx = b.left + t.offsetLeft + t.offsetWidth / 2 - x, dy = b.top + t.offsetTop + t.offsetHeight / 2 - y, d = Math.hypot(dx, dy) || 1, f = Math.max(0, 1 - d / reach) ** 2; t.style.setProperty('--x', `${((dx / d) * f * 12).toFixed(1)}px`); t.style.setProperty('--y', `${((dy / d) * f * 12).toFixed(1)}px`); t.style.setProperty('--z', `${(f * 80).toFixed(0)}px`); } });
+  });
+  stage.addEventListener('pointerleave', settle);
+
+  // Change day without leaving the page. If anything goes wrong, the link still works as a link.
+  document.addEventListener('click', async (e) => {
+    const a = (e.target as Element).closest<HTMLAnchorElement>('#hero-book a[data-day]'); if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault(); const later = a.getAttribute('aria-label')!.startsWith('Later');
+    try {
+      const next = new DOMParser().parseFromString(await (await fetch(a.href)).text(), 'text/html').getElementById('hero-book')!;
+      const live = form().querySelector('#hero-live')!; form().classList.add('swapped'); form().replaceChildren(...next.childNodes); form().querySelector('#hero-live')!.replaceWith(live); read();
+      const arrows = form().querySelectorAll<HTMLElement>('a[data-day]'); (later ? arrows[arrows.length - 1] : arrows[0])?.focus();
+      const n = form().querySelectorAll('input[name=time]:enabled').length; live.textContent = `${form().querySelector('h2')!.textContent!.trim()}, ${n} open ${n === 1 ? 'time' : 'times'}`;
+    } catch { location.href = a.href; }
+  });
+  read(); // the browser may restore an earlier choice on Back
+</script>

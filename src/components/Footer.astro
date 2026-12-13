@@ -1,0 +1,26 @@
+---
+import Mark from './Mark.astro'; import { practice } from '../lib/practice.ts'; import { hoursRows } from '../lib/hours.ts';
+const a = practice.address;
+---
+<footer>
+  <div class="wrap">
+    <div class="top">
+      <p class="brand"><Mark /> {practice.name}</p>
+      <div><h2>Visit</h2><address>{a.street}<br />{a.city}, {a.region} {a.postal}</address><a href={a.directionsUrl}>Get directions</a></div>
+      <div><h2>Hours</h2><dl>{hoursRows().map((r) => <div><dt>{r.days}</dt><dd class="nums">{r.text}</dd></div>)}</dl></div>
+      <div><h2>Talk to us</h2><p><a href={`tel:${practice.phone.href}`}>{practice.phone.display}</a></p><p><a href={`mailto:${practice.email}`}>{practice.email}</a></p></div>
+    </div>
+    <nav aria-label="Footer"><ul role="list">{[['Book a visit', '/book'], ['Services', '/services/'], ['Team', '/team/'], ['New patients', '/new-patients/'], ['Contact', '/contact/'], ['Accessibility', '/accessibility/'], ['Privacy', '/privacy/']].map(([t, h]) => <li><a href={h}>{t}</a></li>)}</ul></nav>
+    {practice.demo && <p class="demo">This is a demonstration site. {practice.name}, its team, prices and phone number are fictional, and bookings made here are not real appointments.</p>}
+  </div>
+</footer>
+<style>
+  footer { margin-top: var(--gap); padding-block: clamp(3rem, 6vw, 5rem) 2.5rem; background: var(--mist); font-size: 1rem; }
+  .top { display: grid; gap: 2.5rem clamp(2rem, 5vw, 5rem); }
+  @media (min-width: 40rem) { .top { grid-template-columns: 1fr 1fr; } } @media (min-width: 64rem) { .top { grid-template-columns: 1.6fr 1fr 1.4fr 1.2fr; } }
+  .brand { display: flex; gap: .65rem; align-items: center; align-self: start; font-weight: 640; font-stretch: 106%; letter-spacing: -.02em; }
+  h2 { font-size: 1rem; letter-spacing: 0; line-height: 1.5; font-weight: 640; font-stretch: 100%; margin-bottom: .5rem; } address { font-style: normal; }
+  .top a { display: inline-block; padding-block: .2rem; } dl div { display: flex; justify-content: space-between; gap: 1.5rem; } dd { text-align: right; white-space: nowrap; }
+  nav { margin-top: clamp(2.5rem, 5vw, 4rem); padding-top: 1.25rem; border-top: 1px solid var(--line); } ul { display: flex; flex-wrap: wrap; gap: .25rem 1.75rem; } nav a { display: inline-block; padding-block: .4rem; text-decoration: none; } nav a:hover { text-decoration: underline; }
+  .demo { margin-top: 1.25rem; font-size: .9375rem; color: var(--soft); max-width: 46rem; }
+</style>

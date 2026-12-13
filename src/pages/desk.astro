@@ -1,0 +1,29 @@
+---
+export const prerender = false;
+// The practice's own view of a day. Protected by the password in .env (see src/middleware.ts).
+import Base from '../layouts/Base.astro'; import { team, serviceBySlug } from '../lib/practice.ts'; import { store } from '../lib/store.ts'; import { fmtPhone } from '../lib/contact.ts';
+import { now, isDate, addDays, hoursOn, weekday, demoBlocks, fmtDay, fmtTime, toMinutes } from '../lib/schedule.ts';
+const at = now(), q = Astro.url.searchParams.get('date'), date = isDate(q) ? q : at.date, h = hoursOn(date), list = store().onDay(date), demo = demoBlocks(date), people = team.filter((p) => p.days.includes(weekday(date)));
+const row = (t: number) => Math.round((t - h![0]) / 30) + 1, rows = h ? (h[1] - h[0]) / 30 : 0;
+---
+<Base title={`Front desk, ${fmtDay(date)}`} private>
+  <div class="wrap">
+    <div class="head"><h1>{fmtDay(date)}</h1><div class="bar"><p class="lead">{list.length} booked online{h ? `, open ${fmtTime(h[0])} to ${fmtTime(h[1])}` : ', closed'}</p><nav class="btns" aria-label="Day"><a class="btn btn--quiet btn--small" href={`/desk?date=${addDays(date, -1)}`}>Previous day</a><a class="btn btn--quiet btn--small" href="/desk">Today</a><a class="btn btn--quiet btn--small" href={`/desk?date=${addDays(date, 1)}`}>Next day</a></nav></div></div>
+    {h && <div class="board" style={`--rows:${rows};--n:${people.length}`}>
+      <ol class="clock" role="list" aria-hidden="true">{Array.from({ length: Math.ceil(rows / 2) }, (_, i) => <li>{fmtTime(h[0] + i * 60)}</li>)}</ol>
+      {people.map((p) => <section aria-labelledby={p.id}><h2 id={p.id}>{p.name}</h2><ul role="list">
+        {[...list.filter((b) => b.provider === p.id), ...demo.filter((b) => b.provider === p.id).map((b) => ({ ...b, sample: true })), { start: toMinutes(p.lunch), minutes: 30, lunch: true }].sort((a, b) => a.start - b.start).map((b: any) => (
+          <li class:list={{ real: b.token, lunch: b.lunch }} style={`grid-row:${row(b.start)} / span ${b.minutes / 30}`}>
+            {b.token ? <><p><strong><a href={`/booking/${b.token}`}>{b.name}</a></strong>{b.patient === 'new' && ', new patient'}</p><p>{fmtTime(b.start)}, {serviceBySlug(b.service)!.visit.name}</p><p><a href={`tel:+1${b.phone}`}>{fmtPhone(b.phone)}</a></p></>
+              : <p>{fmtTime(b.start)}, {b.lunch ? 'lunch' : 'sample patient'}</p>}
+          </li>))}
+      </ul></section>)}
+    </div>}
+    {!h && <p class="lead">The practice is closed this day.</p>}
+  </div>
+</Base>
+<style>
+  .head h1 { font-size: clamp(2.25rem, 5vw, 3.75rem); max-width: none; } .bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; } .board { margin-top: 2.5rem; display: grid; gap: 2rem .75rem; }
+  h2 { font-size: 1.0625rem; font-stretch: 100%; letter-spacing: -.01em; margin-bottom: .75rem; line-height: 1.5; } ul { display: grid; gap: .25rem; } li { padding: .4rem .8rem; border-radius: .5rem; background: var(--mist); font-size: .9375rem; line-height: 1.4; } .real { background: var(--mint); } .real a, .real { color: var(--ink); } .lunch { background: none; color: var(--soft); } .clock { display: none; }
+  @media (min-width: 60rem) { .board { grid-template-columns: 4.5rem repeat(var(--n), minmax(0, 1fr)); } ul { grid-template-rows: repeat(var(--rows), 2.6rem); } ul li { grid-column: 1; overflow: hidden; } .clock { display: grid; grid-auto-rows: 5.7rem; padding-top: 2.3rem; } .clock li { background: none; padding: .4rem 0; color: var(--soft); } .real:has(p + p) { overflow: visible; min-height: min-content; z-index: 1; } }
+</style>

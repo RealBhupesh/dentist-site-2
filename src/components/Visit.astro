@@ -1,0 +1,18 @@
+---
+import { practice } from '../lib/practice.ts'; import { fmtTime } from '../lib/schedule.ts';
+let t = 9 * 60; const steps = practice.firstVisit.map(([m, name, text]) => { const s = { m: m as number, name, text, at: t }; t += m as number; return s; });
+---
+<div class="top"><h2>One hour, drawn to scale</h2><p class="lead">A first visit that starts at 9. You’re back on Halsey Street by 10.</p></div>
+<ol role="list">
+  {steps.map((s, i) => <li class:list={{ main: i === 2 }} style={`--m:${s.m};--from:${(s.at - 540) / 60 * 100};--w:${s.m / 60 * 100}`}><div class="bar" aria-hidden="true"><span>{s.m}<i> min</i></span></div><p class="soft nums"><span class="vh">{s.m} minutes, from </span>{fmtTime(s.at).replace(/^(\d+) /, '$1:00 ')}</p><h3>{s.name}</h3><p>{s.text}</p></li>)}
+</ol>
+<style>
+  .top { display: grid; gap: 1rem; } ol { margin-top: clamp(2rem, 4vw, 3rem); } li { position: relative; } h3 { margin-block: .1rem .3rem; } .soft { font-size: 1rem; }
+  .bar { background: var(--mist); border-radius: .5rem; } .main .bar { background: var(--mint); } .bar span { font-weight: 600; } .bar i { font-style: normal; } @media (max-width: 55.99rem) { .bar span { display: none; } }
+  @media (max-width: 55.99rem) { li { padding-left: 2.75rem; min-height: calc(var(--m) * .45rem); padding-bottom: 1.5rem; } .bar { position: absolute; inset: 0 auto .375rem 0; width: 1.25rem; } }
+  @media (min-width: 56rem) {
+    ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 2rem; row-gap: 0; padding-top: 5.75rem; position: relative; }
+    li { position: static; } .bar { position: absolute; top: 0; height: 4.25rem; left: calc(var(--from) * 1%); width: calc(var(--w) * 1% - .375rem); display: grid; align-items: end; padding: .6rem .8rem; } li:first-child i { display: none; }
+  }
+  @supports (animation-timeline: view()) { @media (min-width: 56rem) and (prefers-reduced-motion: no-preference) { .bar { animation: grow linear both; animation-timeline: view(); animation-range: entry 10% cover 38%; transform-origin: left; } @keyframes grow { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } } } }
+</style>

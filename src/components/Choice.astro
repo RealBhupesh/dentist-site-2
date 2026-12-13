@@ -1,0 +1,8 @@
+---
+// What has been chosen so far, with a way back to each choice.
+interface Props { items: { label: string; value: string; href?: string; change?: string }[] }
+---
+<dl class="chosen">{Astro.props.items.map((i) => <div><dt>{i.label}</dt><dd>{i.value}</dd>{i.href && <dd class="go"><a href={i.href}>Change<span class="vh"> {i.label.toLowerCase()}</span></a></dd>}</div>)}</dl>
+<style>
+  dl { border-top: 1px solid var(--line); } div { display: grid; grid-template-columns: 1fr auto; gap: 0 1rem; padding: .9rem 0; border-bottom: 1px solid var(--line); } dt { grid-column: 1; color: var(--soft); font-size: .9375rem; } dd { grid-column: 1; font-weight: 600; } .go { grid-column: 2; grid-row: 1 / 3; align-self: center; font-weight: 500; } .go a { display: inline-block; padding: .4rem 0; }
+</style>

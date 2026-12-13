@@ -1,0 +1,69 @@
+---
+import Mark from './Mark.astro'; import { practice, services } from '../lib/practice.ts';
+const path = Astro.url.pathname.replace(/\/?$/, '/');
+const current = (href: string) => (path === href ? 'page' : path.startsWith(href) ? 'true' : undefined);
+const patients = [['Your first visit', 'What happens, minute by minute', '/new-patients/'], ['Prices and insurance', 'What you’d pay, and the plans we take', '/new-patients/#prices'], ['Common questions', 'What to bring, children, nerves', '/new-patients/#questions'], ['Getting here', 'Parking, light rail, step-free access', '/contact/#getting-here']];
+---
+<header class="site">
+  <a class="brand cell" href="/" aria-current={path === '/' ? 'page' : undefined}><Mark /><span>{practice.name}</span></a>
+  <button class="toggle cell" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+  <nav id="site-nav" aria-label="Main">
+    <ul role="list" class="main">
+      <li class="plain"><a class="cell" href="/services/">Services</a></li><li class="plain"><a class="cell" href="/new-patients/">New patients</a></li>
+      <li class="drop"><button class:list={['cell', { here: current('/services/') }]} type="button" aria-expanded="false" aria-controls="menu-services">Services<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2 4 4 4 4-4" /></svg></button>
+        <div class="panel" id="menu-services"><ul role="list" class="arts">{services.map((s) => <li><a href={`/services/${s.slug}/`} aria-current={current(`/services/${s.slug}/`)}><img src={`/images/${s.art}-sm.webp`} width="500" height="500" alt="" loading="lazy" /><span>{s.name}</span></a></li>)}</ul><p class="all"><a href="/services/">All services and prices</a></p></div></li>
+      <li class="drop"><button class:list={['cell', { here: current('/new-patients/') }]} type="button" aria-expanded="false" aria-controls="menu-patients">New patients<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2 4 4 4 4-4" /></svg></button>
+        <div class="panel" id="menu-patients"><ul role="list" class="words">{patients.map(([t, d, h]) => <li><a href={h}><strong>{t}</strong><span>{d}</span></a></li>)}</ul></div></li>
+      <li><a class="cell" href="/team/" aria-current={current('/team/')}>Team</a></li>
+      <li><a class="cell" href="/contact/" aria-current={current('/contact/')}>Contact</a></li>
+    </ul>
+    <a class="cell tel" href={`tel:${practice.phone.href}`} aria-label={`Call us at ${practice.phone.display}`}>{practice.phone.display}</a>
+    <a class="cell cta" href="/book">Book a visit</a>
+  </nav>
+</header>
+<style>
+  .site { position: sticky; top: 0; z-index: 50; display: flex; height: var(--bar); background: #fff; border-bottom: 1px solid var(--line); view-transition-name: site-bar; font-size: 1rem; }
+  .cell { display: flex; align-items: center; gap: .6rem; height: calc(var(--bar) - 1px); padding: 0 clamp(1rem, 1.7vw, 1.6rem); border: 0; border-radius: 0; background: none; color: var(--ink); font-weight: 500; letter-spacing: -.01em; text-decoration: none; white-space: nowrap; cursor: pointer; transition: background-color .15s; }
+  .cell:focus-visible, .panel a:focus-visible { outline-offset: -4px; border-radius: 0; }
+  .brand { padding-left: var(--edge); padding-right: clamp(1.25rem, 2.5vw, 2.5rem); border-right: 1px solid var(--line); font-weight: 640; font-stretch: 106%; letter-spacing: -.02em; }
+  nav { display: flex; flex: 1; } .main { display: flex; margin-right: auto; } .main > li > .cell { border-right: 1px solid var(--line); }
+  .cell:hover, .cell[aria-expanded='true'] { background: var(--mist); } .main [aria-current], .here { box-shadow: inset 0 -3px 0 var(--pine); }
+  .cell svg { width: .75rem; fill: none; stroke: currentColor; stroke-width: 1.75; transition: transform .25s var(--ease); } [aria-expanded='true'] svg { transform: rotate(180deg); }
+  .tel { border-left: 1px solid var(--line); } .cta { padding-inline: clamp(1.25rem, 2.2vw, 2.25rem); background: var(--pine); color: #fff; font-weight: 600; } .cta:hover { background: var(--mint); color: var(--ink); } .cta:focus-visible { outline-color: #fff; }
+  .toggle { display: none; margin-left: auto; border-left: 1px solid var(--line); font-weight: 600; } .toggle[aria-expanded='true'] { background: var(--pine); color: #fff; } .toggle[aria-expanded='true']:focus-visible { outline-color: #fff; }
+  .panel { display: none; } .open > .panel { display: block; } .panel ul { display: grid; } .panel a { color: var(--ink); text-decoration: none; }
+  .arts a { display: grid; align-content: start; gap: 1rem; height: 100%; font-weight: 600; } .arts img { transition: transform .5s var(--ease); } .arts a:hover img { transform: scale(1.08) rotate(-4deg); } .panel li a:hover { background: var(--mist); } .words span { display: block; color: var(--soft); } .words strong { font-weight: 600; }
+  :global(html.js) .plain { display: none; } :global(html:not(.js)) .drop { display: none; }
+
+  @media (min-width: 64.01rem) {
+    .panel { position: absolute; inset: 100% 0 auto; background: #fff; border-bottom: 1px solid var(--line); box-shadow: 0 30px 50px -30px color-mix(in srgb, var(--pine) 45%, transparent); }
+    .open > .panel { animation: drop .28s var(--ease); } @keyframes drop { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 -60px 0); } }
+    .panel ul { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } .panel li + li { border-left: 1px solid var(--line); } .panel li a { padding: 1.5rem var(--pad); } .panel li:first-child a { padding-left: var(--edge); } .panel ul { --pad: 1.5rem; } .arts img { width: min(100%, 8rem); } .words a { display: block; height: 100%; min-height: 8rem; }
+    .all { border-top: 1px solid var(--line); } .all a { display: block; padding: .9rem var(--edge); font-weight: 500; text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; } .all a:hover { background: var(--mist); }
+  }
+  @media (max-width: 64rem) {
+    :global(html.js) .toggle { display: flex; } .brand { border-right: 0; } :global(html.js) nav { display: none; }
+    :global(html.js) nav.open { position: absolute; inset: 100% 0 auto; display: block; max-height: calc(100dvh - var(--bar)); overflow-y: auto; overscroll-behavior: contain; background: #fff; border-bottom: 1px solid var(--line); box-shadow: 0 30px 50px -30px color-mix(in srgb, var(--pine) 45%, transparent); }
+    .main { display: block; } nav .cell { width: 100%; height: 3.75rem; padding-inline: var(--edge); font-size: 1.1875rem; justify-content: space-between; border: 0; border-bottom: 1px solid var(--line); } .main > li > .cell { border-right: 0; } .here, .main [aria-current] { box-shadow: inset 4px 0 0 var(--pine); } nav .cta { justify-content: center; border: 0; }
+    .arts { grid-template-columns: 1fr 1fr; } .arts a { grid-template-columns: 3rem 1fr; align-items: center; padding: .6rem .75rem .6rem var(--edge); line-height: 1.25; font-size: 1rem; } .words a, .all a { display: block; padding: .75rem var(--edge); } .panel { border-bottom: 1px solid var(--line); }
+    :global(html:not(.js)) .site { height: auto; flex-wrap: wrap; position: static; } :global(html:not(.js)) nav { flex: 1 0 100%; display: block; }
+  }
+</style>
+<script>
+  const bar = document.querySelector<HTMLElement>('header.site')!, nav = document.getElementById('site-nav')!, toggle = bar.querySelector<HTMLButtonElement>('.toggle')!;
+  const drops = [...bar.querySelectorAll<HTMLElement>('.drop')], wide = matchMedia('(min-width: 64.01rem)'), btn = (d: HTMLElement) => d.querySelector('button')!;
+  const setDrop = (d: HTMLElement, open: boolean) => { d.classList.toggle('open', open); btn(d).setAttribute('aria-expanded', String(open)); };
+  const only = (d?: HTMLElement) => drops.forEach((x) => setDrop(x, x === d));
+  const setMenu = (open: boolean) => { nav.classList.toggle('open', open); toggle.setAttribute('aria-expanded', String(open)); if (!open) only(); };
+  toggle.addEventListener('click', () => setMenu(toggle.getAttribute('aria-expanded') !== 'true'));
+  for (const d of drops) {
+    let byHover = 0, timer = 0;
+    btn(d).addEventListener('click', () => { const open = d.classList.contains('open'); if (open && performance.now() - byHover < 400) return; only(open ? undefined : d); });
+    d.addEventListener('pointerenter', (e) => { clearTimeout(timer); if (e.pointerType === 'mouse' && wide.matches && !d.classList.contains('open')) timer = window.setTimeout(() => { byHover = performance.now(); only(d); }, 90); });
+    d.addEventListener('pointerleave', (e) => { clearTimeout(timer); if (e.pointerType === 'mouse' && wide.matches) timer = window.setTimeout(() => { if (!d.contains(document.activeElement)) setDrop(d, false); }, 180); });
+    d.addEventListener('focusout', (e) => { if (wide.matches && e.relatedTarget && !d.contains(e.relatedTarget as Node)) setDrop(d, false); });
+  }
+  document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; const d = drops.find((x) => x.classList.contains('open')); if (d) { setDrop(d, false); btn(d).focus(); } else if (nav.classList.contains('open')) { setMenu(false); toggle.focus(); } });
+  document.addEventListener('click', (e) => { if (!bar.contains(e.target as Node)) { only(); setMenu(false); } });
+  wide.addEventListener('change', () => setMenu(false));
+</script>
